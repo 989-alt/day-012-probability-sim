@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>확률 시뮬레이터</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0F1117;
+      --surface: #1A1E2E;
+      --surface-alt: #232840;
+      --border: #2D3748;
+      --primary: #3B82F6;
+      --primary-light: #60A5FA;
+      --accent: #F97316;
+      --success: #10B981;
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+    }
+
+    body {
+      font-family: 'Fira Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .app-title {
+      font-family: 'Fira Code', monospace;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .btn-reset-all {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      cursor: pointer;
+      font-family: 'Fira Sans', sans-serif;
+      transition: all 150ms ease;
+    }
+    .btn-reset-all:hover { border-color: var(--primary); color: var(--primary); }
+
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      overflow-x: auto;
+    }
+
+    .tab {
+      padding: 12px 20px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      background: none;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+      transition: color 150ms ease;
+      font-family: 'Fira Sans', sans-serif;
+      white-space: nowrap;
+    }
+    .tab:hover { color: var(--text-primary); }
+    .tab.active { color: var(--text-primary); border-bottom-color: var(--primary); }
+
+    .main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 768px) { .main { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card-title {
+      font-family: 'Fira Code', monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+    }
+
+    /* Trial selector */
+    .trial-label {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .trial-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .btn-trial {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 10px 4px;
+      border-radius: 8px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Fira Code', monospace;
+      transition: all 150ms ease;
+      min-height: 44px;
+    }
+    .btn-trial:hover { border-color: var(--primary-light); color: var(--primary-light); }
+    .btn-trial.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .btn-run {
+      width: 100%;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 1.0625rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Fira Sans', sans-serif;
+      transition: background 150ms ease, transform 100ms ease;
+      min-height: 44px;
+    }
+    .btn-run:hover { background: #EA6C0A; }
+    .btn-run:active { transform: scale(0.98); }
+
+    /* Marble config */
+    .marble-config { margin-bottom: 18px; }
+
+    .marble-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .marble-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .marble-name { flex: 1; font-size: 0.875rem; color: var(--text-secondary); }
+
+    .marble-stepper { display: flex; align-items: center; gap: 8px; }
+
+    .btn-step {
+      width: 30px;
+      height: 30px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 150ms ease;
+      line-height: 1;
+    }
+    .btn-step:hover { border-color: var(--primary); color: var(--primary); }
+
+    .marble-num {
+      font-family: 'Fira Code', monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 22px;
+      text-align: center;
+    }
+
+    .marble-theory-box {
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    /* KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .kpi-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+
+    .kpi-value {
+      font-family: 'Fira Code', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--primary);
+      display: block;
+      line-height: 1.1;
+    }
+
+    .kpi-pct {
+      font-family: 'Fira Code', monospace;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--primary-light);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .kpi-label { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; }
+    .kpi-theory { font-family: 'Fira Code', monospace; font-size: 0.7rem; color: var(--accent); margin-top: 2px; }
+
+    /* Dice mini grid */
+    .dice-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .dice-kpi-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .dice-face {
+      font-size: 1.5rem;
+      display: block;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .dice-count {
+      font-family: 'Fira Code', monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: block;
+    }
+
+    .dice-label { font-size: 0.65rem; color: var(--text-secondary); margin-top: 2px; }
+
+    /* Chart */
+    .chart-wrap { position: relative; height: 260px; margin-bottom: 12px; }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-bar { width: 14px; height: 10px; border-radius: 2px; }
+    .legend-line {
+      width: 20px;
+      height: 0;
+      border-top: 2px dashed var(--accent);
+    }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+    .total-val {
+      font-family: 'Fira Code', monospace;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Panel toggle */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn-run, .tab, .btn-trial, .btn-step, .btn-reset-all { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="app-title">&#127922; 확률 시뮬레이터</div>
+  <button class="btn-reset-all" data-testid="btn-reset" onclick="resetAll()">누적 초기화</button>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-testid="tab-coin" onclick="setMode('coin')">동전 던지기</button>
+  <button class="tab" data-testid="tab-dice" onclick="setMode('dice')">주사위 굴리기</button>
+  <button class="tab" data-testid="tab-marble" onclick="setMode('marble')">구슬 뽑기</button>
+</div>
+
+<div class="main">
+
+  <!-- ═══ LEFT: Controls ═══ -->
+  <div>
+
+    <!-- COIN controls -->
+    <div class="card panel active" id="ctrl-coin">
+      <div class="card-title">동전 던지기 설정</div>
+      <p class="trial-label">시행 횟수를 선택하세요</p>
+      <div class="trial-grid">
+        <button class="btn-trial" data-testid="coin-trial-1" onclick="setTrials(1)">1</button>
+        <button class="btn-trial active" data-testid="coin-trial-10" onclick="setTrials(10)">10</button>
+        <button class="btn-trial" data-testid="coin-trial-100" onclick="setTrials(100)">100</button>
+        <button class="btn-trial" data-testid="coin-trial-1000" onclick="setTrials(1000)">1000</button>
+      </div>
+      <button class="btn-run" data-testid="coin-btn-run" onclick="runExperiment()">실행하기</button>
+    </div>
+
+    <!-- DICE controls -->
+    <div class="card panel" id="ctrl-dice">
+      <div class="card-title">주사위 굴리기 설정</div>
+      <p class="trial-label">시행 횟수를 선택하세요</p>
+      <div class="trial-grid">
+        <button class="btn-trial" data-testid="dice-trial-1" onclick="setTrials(1)">1</button>
+        <button class="btn-trial active" data-testid="dice-trial-10" onclick="setTrials(10)">10</button>
+        <button class="btn-trial" data-testid="dice-trial-100" onclick="setTrials(100)">100</button>
+        <button class="btn-trial" data-testid="dice-trial-1000" onclick="setTrials(1000)">1000</button>
+      </div>
+      <button class="btn-run" data-testid="dice-btn-run" onclick="runExperiment()">실행하기</button>
+    </div>
+
+    <!-- MARBLE controls -->
+    <div class="card panel" id="ctrl-marble">
+      <div class="card-title">구슬 뽑기 설정</div>
+      <div class="marble-config">
+        <div class="marble-row">
+          <div class="marble-dot" style="background:#EF4444;"></div>
+          <span class="marble-name">빨간 구슬</span>
+          <div class="marble-stepper">
+            <button class="btn-step" onclick="adjustMarble('red',-1)" aria-label="빨간 구슬 감소">−</button>
+            <span class="marble-num" data-testid="marble-red-count" id="marble-red-count">3</span>
+            <button class="btn-step" onclick="adjustMarble('red',1)" aria-label="빨간 구슬 증가">+</button>
+          </div>
+        </div>
+        <div class="marble-row">
+          <div class="marble-dot" style="background:#3B82F6;"></div>
+          <span class="marble-name">파란 구슬</span>
+          <div class="marble-stepper">
+            <button class="btn-step" onclick="adjustMarble('blue',-1)" aria-label="파란 구슬 감소">−</button>
+            <span class="marble-num" data-testid="marble-blue-count" id="marble-blue-count">3</span>
+            <button class="btn-step" onclick="adjustMarble('blue',1)" aria-label="파란 구슬 증가">+</button>
+          </div>
+        </div>
+        <div class="marble-row">
+          <div class="marble-dot" style="background:#F59E0B;"></div>
+          <span class="marble-name">노란 구슬</span>
+          <div class="marble-stepper">
+            <button class="btn-step" onclick="adjustMarble('yellow',-1)" aria-label="노란 구슬 감소">−</button>
+            <span class="marble-num" data-testid="marble-yellow-count" id="marble-yellow-count">4</span>
+            <button class="btn-step" onclick="adjustMarble('yellow',1)" aria-label="노란 구슬 증가">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="marble-theory-box" data-testid="marble-theory" id="marble-theory">
+        전체 10개 | 빨강 30% / 파랑 30% / 노랑 40%
+      </div>
+      <p class="trial-label">시행 횟수를 선택하세요</p>
+      <div class="trial-grid">
+        <button class="btn-trial" data-testid="marble-trial-1" onclick="setTrials(1)">1</button>
+        <button class="btn-trial active" data-testid="marble-trial-10" onclick="setTrials(10)">10</button>
+        <button class="btn-trial" data-testid="marble-trial-100" onclick="setTrials(100)">100</button>
+        <button class="btn-trial" data-testid="marble-trial-1000" onclick="setTrials(1000)">1000</button>
+      </div>
+      <button class="btn-run" data-testid="marble-btn-run" onclick="runExperiment()">실행하기</button>
+    </div>
+
+  </div>
+
+  <!-- ═══ RIGHT: Results ═══ -->
+  <div>
+
+    <!-- COIN results -->
+    <div class="card panel active" id="res-coin">
+      <div class="card-title">동전 던지기 결과</div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-value" style="color:#F59E0B;" data-testid="coin-heads-count" id="coin-heads-count">0</span>
+          <span class="kpi-pct" style="color:#F59E0B;" id="coin-heads-pct">0.0%</span>
+          <div class="kpi-label">앞면 (HEAD)</div>
+          <div class="kpi-theory">이론값: 50%</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-value" style="color:#6366F1;" data-testid="coin-tails-count" id="coin-tails-count">0</span>
+          <span class="kpi-pct" style="color:#6366F1;" id="coin-tails-pct">0.0%</span>
+          <div class="kpi-label">뒷면 (TAIL)</div>
+          <div class="kpi-theory">이론값: 50%</div>
+        </div>
+      </div>
+      <div class="total-row">
+        <span>총 시행 횟수</span>
+        <span class="total-val" data-testid="coin-total" id="coin-total">0</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-coin"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-bar" style="background:#3B82F6;"></div><span>실험값</span></div>
+        <div class="legend-item"><div class="legend-line"></div><span>이론값</span></div>
+      </div>
+    </div>
+
+    <!-- DICE results -->
+    <div class="card panel" id="res-dice">
+      <div class="card-title">주사위 굴리기 결과</div>
+      <div class="dice-kpi-grid" id="dice-kpi-grid"></div>
+      <div class="total-row">
+        <span>총 시행 횟수</span>
+        <span class="total-val" data-testid="dice-total" id="dice-total">0</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-dice"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-bar" style="background:#3B82F6;"></div><span>실험값</span></div>
+        <div class="legend-item"><div class="legend-line"></div><span>이론값 (16.7%)</span></div>
+      </div>
+    </div>
+
+    <!-- MARBLE results -->
+    <div class="card panel" id="res-marble">
+      <div class="card-title">구슬 뽑기 결과</div>
+      <div class="kpi-grid-3">
+        <div class="kpi-card">
+          <span class="kpi-value" style="color:#EF4444;" data-testid="marble-result-red" id="marble-result-red">0</span>
+          <span class="kpi-pct" style="color:#EF4444;" id="marble-pct-red">0.0%</span>
+          <div class="kpi-label">빨간 구슬</div>
+          <div class="kpi-theory" id="marble-theory-red">이론값: 30%</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-value" style="color:#3B82F6;" data-testid="marble-result-blue" id="marble-result-blue">0</span>
+          <span class="kpi-pct" style="color:#3B82F6;" id="marble-pct-blue">0.0%</span>
+          <div class="kpi-label">파란 구슬</div>
+          <div class="kpi-theory" id="marble-theory-blue">이론값: 30%</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-value" style="color:#F59E0B;" data-testid="marble-result-yellow" id="marble-result-yellow">0</span>
+          <span class="kpi-pct" style="color:#F59E0B;" id="marble-pct-yellow">0.0%</span>
+          <div class="kpi-label">노란 구슬</div>
+          <div class="kpi-theory" id="marble-theory-yellow">이론값: 40%</div>
+        </div>
+      </div>
+      <div class="total-row">
+        <span>총 시행 횟수</span>
+        <span class="total-val" data-testid="marble-total" id="marble-total">0</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-marble"></canvas></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-bar" style="background:#3B82F6;"></div><span>실험값</span></div>
+        <div class="legend-item"><div class="legend-line"></div><span>이론값</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────
+const state = {
+  mode: 'coin',
+  trials: 10,
+  coin: { heads: 0, tails: 0, total: 0 },
+  dice: { counts: [0,0,0,0,0,0], total: 0 },
+  marble: {
+    config: { red: 3, blue: 3, yellow: 4 },
+    counts: { red: 0, blue: 0, yellow: 0 },
+    total: 0
+  }
+};
+window.appState = state;
+
+// ── Persistence ─────────────────────────────────────
+function saveState() {
+  try {
+    localStorage.setItem('prob-sim-v1', JSON.stringify({
+      coin: state.coin,
+      dice: { counts: state.dice.counts, total: state.dice.total },
+      marble: state.marble
+    }));
+  } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('prob-sim-v1');
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.coin) Object.assign(state.coin, s.coin);
+    if (s.dice) {
+      if (Array.isArray(s.dice.counts)) state.dice.counts = s.dice.counts;
+      if (s.dice.total != null) state.dice.total = s.dice.total;
+    }
+    if (s.marble) {
+      if (s.marble.config) Object.assign(state.marble.config, s.marble.config);
+      if (s.marble.counts) Object.assign(state.marble.counts, s.marble.counts);
+      if (s.marble.total != null) state.marble.total = s.marble.total;
+    }
+  } catch(e) {}
+}
+
+// ── Charts ──────────────────────────────────────────
+const charts = {};
+
+const BASE_OPTS = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      callbacks: {
+        label: ctx => ' ' + (ctx.dataset.type === 'line' ? '이론값' : '실험값') + ': ' + Number(ctx.parsed.y).toFixed(1) + '%'
+      }
+    }
+  },
+  scales: {
+    x: {
+      grid: { color: '#2D3748' },
+      ticks: { color: '#94A3B8', font: { family: 'Fira Code', size: 12 } }
+    },
+    y: {
+      beginAtZero: true,
+      min: 0,
+      max: 100,
+      grid: { color: '#2D3748' },
+      ticks: { color: '#94A3B8', font: { family: 'Fira Code', size: 11 }, callback: v => v + '%' }
+    }
+  },
+  animation: { duration: 300 }
+};
+
+function makeMixedData(labels, expData, theoryData, barColors) {
+  return {
+    labels,
+    datasets: [
+      {
+        type: 'bar',
+        label: '실험값',
+        data: expData,
+        backgroundColor: barColors,
+        borderRadius: 4,
+        order: 2
+      },
+      {
+        type: 'line',
+        label: '이론값',
+        data: theoryData,
+        borderColor: '#F97316',
+        borderDash: [5, 5],
+        borderWidth: 2,
+        pointRadius: 5,
+        pointBackgroundColor: '#F97316',
+        pointBorderColor: '#F97316',
+        tension: 0,
+        fill: false,
+        order: 1
+      }
+    ]
+  };
+}
+
+function initCharts() {
+  Chart.defaults.color = '#94A3B8';
+
+  charts.coin = new Chart(document.getElementById('chart-coin'), {
+    type: 'bar',
+    data: makeMixedData(
+      ['앞면 (HEAD)', '뒷면 (TAIL)'],
+      [0, 0],
+      [50, 50],
+      ['#F59E0B', '#6366F1']
+    ),
+    options: JSON.parse(JSON.stringify(BASE_OPTS))
+  });
+
+  charts.dice = new Chart(document.getElementById('chart-dice'), {
+    type: 'bar',
+    data: makeMixedData(
+      ['1', '2', '3', '4', '5', '6'],
+      [0, 0, 0, 0, 0, 0],
+      Array(6).fill(+(100/6).toFixed(2)),
+      ['#3B82F6','#10B981','#F97316','#EF4444','#8B5CF6','#EC4899']
+    ),
+    options: JSON.parse(JSON.stringify(BASE_OPTS))
+  });
+
+  charts.marble = new Chart(document.getElementById('chart-marble'), {
+    type: 'bar',
+    data: makeMixedData(
+      ['빨간 구슬', '파란 구슬', '노란 구슬'],
+      [0, 0, 0],
+      [30, 30, 40],
+      ['#EF4444', '#3B82F6', '#F59E0B']
+    ),
+    options: JSON.parse(JSON.stringify(BASE_OPTS))
+  });
+}
+
+// ── Mode ─────────────────────────────────────────────
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.testid === 'tab-' + mode)
+  );
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('ctrl-' + mode).classList.add('active');
+  document.getElementById('res-' + mode).classList.add('active');
+}
+
+// ── Trials ───────────────────────────────────────────
+function setTrials(n) {
+  state.trials = n;
+  const prefix = state.mode;
+  document.querySelectorAll('#ctrl-' + prefix + ' .btn-trial').forEach(b => {
+    b.classList.toggle('active', parseInt(b.textContent) === n);
+  });
+}
+
+// ── Simulate ─────────────────────────────────────────
+function runExperiment() {
+  const n = state.trials;
+  if (state.mode === 'coin') runCoin(n);
+  else if (state.mode === 'dice') runDice(n);
+  else runMarble(n);
+  saveState();
+}
+
+function runCoin(n) {
+  for (let i = 0; i < n; i++) {
+    if (Math.random() < 0.5) state.coin.heads++;
+    else state.coin.tails++;
+  }
+  state.coin.total += n;
+  renderCoin();
+}
+
+function runDice(n) {
+  for (let i = 0; i < n; i++) {
+    state.dice.counts[Math.floor(Math.random() * 6)]++;
+  }
+  state.dice.total += n;
+  renderDice();
+}
+
+function runMarble(n) {
+  const cfg = state.marble.config;
+  const tot = cfg.red + cfg.blue + cfg.yellow;
+  if (tot === 0) return;
+  for (let i = 0; i < n; i++) {
+    const r = Math.random() * tot;
+    if (r < cfg.red) state.marble.counts.red++;
+    else if (r < cfg.red + cfg.blue) state.marble.counts.blue++;
+    else state.marble.counts.yellow++;
+  }
+  state.marble.total += n;
+  renderMarble();
+}
+
+// ── Render ───────────────────────────────────────────
+function renderCoin() {
+  const { heads, tails, total } = state.coin;
+  const hPct = total > 0 ? (heads / total * 100) : 0;
+  const tPct = total > 0 ? (tails / total * 100) : 0;
+
+  document.getElementById('coin-heads-count').textContent = heads;
+  document.getElementById('coin-tails-count').textContent = tails;
+  document.getElementById('coin-total').textContent = total;
+  document.getElementById('coin-heads-pct').textContent = hPct.toFixed(1) + '%';
+  document.getElementById('coin-tails-pct').textContent = tPct.toFixed(1) + '%';
+
+  charts.coin.data.datasets[0].data = [hPct, tPct];
+  charts.coin.update();
+}
+
+const DICE_FACES = ['&#9856;','&#9857;','&#9858;','&#9859;','&#9860;','&#9861;'];
+const DICE_COLORS = ['#3B82F6','#10B981','#F97316','#EF4444','#8B5CF6','#EC4899'];
+
+function renderDice() {
+  const { counts, total } = state.dice;
+  document.getElementById('dice-total').textContent = total;
+
+  const grid = document.getElementById('dice-kpi-grid');
+  grid.innerHTML = counts.map((c, i) => {
+    const pct = total > 0 ? (c / total * 100).toFixed(1) : '0.0';
+    return `<div class="dice-kpi-card" data-testid="dice-face-${i+1}">
+      <span class="dice-face">${DICE_FACES[i]}</span>
+      <span class="dice-count" style="color:${DICE_COLORS[i]};">${c}</span>
+      <div class="dice-label">눈 ${i+1} &middot; ${pct}%</div>
+    </div>`;
+  }).join('');
+
+  charts.dice.data.datasets[0].data = counts.map(c =>
+    total > 0 ? (c / total * 100) : 0
+  );
+  charts.dice.update();
+}
+
+function renderMarble() {
+  const { counts, config, total } = state.marble;
+  const totalCfg = config.red + config.blue + config.yellow;
+
+  const tRed   = totalCfg > 0 ? config.red / totalCfg * 100 : 0;
+  const tBlue  = totalCfg > 0 ? config.blue / totalCfg * 100 : 0;
+  const tYellow= totalCfg > 0 ? config.yellow / totalCfg * 100 : 0;
+
+  const eRed   = total > 0 ? counts.red / total * 100 : 0;
+  const eBlue  = total > 0 ? counts.blue / total * 100 : 0;
+  const eYellow= total > 0 ? counts.yellow / total * 100 : 0;
+
+  document.getElementById('marble-result-red').textContent = counts.red;
+  document.getElementById('marble-result-blue').textContent = counts.blue;
+  document.getElementById('marble-result-yellow').textContent = counts.yellow;
+  document.getElementById('marble-total').textContent = total;
+  document.getElementById('marble-pct-red').textContent = eRed.toFixed(1) + '%';
+  document.getElementById('marble-pct-blue').textContent = eBlue.toFixed(1) + '%';
+  document.getElementById('marble-pct-yellow').textContent = eYellow.toFixed(1) + '%';
+  document.getElementById('marble-theory-red').textContent = '이론값: ' + tRed.toFixed(1) + '%';
+  document.getElementById('marble-theory-blue').textContent = '이론값: ' + tBlue.toFixed(1) + '%';
+  document.getElementById('marble-theory-yellow').textContent = '이론값: ' + tYellow.toFixed(1) + '%';
+
+  document.getElementById('marble-red-count').textContent = config.red;
+  document.getElementById('marble-blue-count').textContent = config.blue;
+  document.getElementById('marble-yellow-count').textContent = config.yellow;
+
+  if (totalCfg === 0) {
+    document.getElementById('marble-theory').textContent = '구슬을 1개 이상 추가하세요';
+  } else {
+    document.getElementById('marble-theory').textContent =
+      `전체 ${totalCfg}개 | 빨강 ${tRed.toFixed(0)}% / 파랑 ${tBlue.toFixed(0)}% / 노랑 ${tYellow.toFixed(0)}%`;
+  }
+
+  charts.marble.data.datasets[0].data = [eRed, eBlue, eYellow];
+  charts.marble.data.datasets[1].data = [tRed, tBlue, tYellow];
+  charts.marble.update();
+}
+
+// ── Marble config ─────────────────────────────────────
+function adjustMarble(color, delta) {
+  state.marble.config[color] = Math.max(0, state.marble.config[color] + delta);
+  // Reset experimental results when config changes
+  state.marble.counts = { red: 0, blue: 0, yellow: 0 };
+  state.marble.total = 0;
+  renderMarble();
+  saveState();
+}
+
+// ── Reset ─────────────────────────────────────────────
+function resetAll() {
+  state.coin = { heads: 0, tails: 0, total: 0 };
+  state.dice = { counts: [0,0,0,0,0,0], total: 0 };
+  state.marble.counts = { red: 0, blue: 0, yellow: 0 };
+  state.marble.total = 0;
+  renderCoin();
+  renderDice();
+  renderMarble();
+  saveState();
+}
+
+// ── Init ──────────────────────────────────────────────
+loadState();
+initCharts();
+renderCoin();
+renderDice();
+renderMarble();
+
+// Sync trial buttons to current state
+['coin','dice','marble'].forEach(mode => {
+  document.querySelectorAll('#ctrl-' + mode + ' .btn-trial').forEach(b => {
+    b.classList.toggle('active', parseInt(b.textContent) === state.trials);
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "day-012-probability-sim",
+  "version": "1.0.0",
+  "description": "확률 시뮬레이터 — 초등 수학",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "http-server": "^14.1.1"
+  }
+}
